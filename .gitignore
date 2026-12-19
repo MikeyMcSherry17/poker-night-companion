@@ -1,0 +1,5 @@
+Poker-Night-Backup-*.json
+*.backup.json
+.env
+.env.*
+node_modules/
