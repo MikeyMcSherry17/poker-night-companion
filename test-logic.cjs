@@ -1,0 +1,20 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const path='index.html';
+const html=fs.readFileSync(path,'utf8'), scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
+assert.equal(scripts.length,2);scripts.forEach(s=>new vm.Script(s));
+class E{constructor(){this.children=[];this.style={setProperty(){}};this.dataset={};this.value='';this.hidden=false;this.textContent='';this.checked=false}append(...args){this.children.push(...args)}replaceChildren(...args){this.children=args}setAttribute(){}addEventListener(){}showModal(){}close(){}querySelectorAll(){return []}}
+const elems=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(x=>[x[1],new E()]));const nav=['timer','games','settlement','history'].map(view=>Object.assign(new E(),{dataset:{view}}));
+const storage=new Map();const context=vm.createContext({console,Date,Math,JSON,Object,Array,Number,String,Set,Map,alert:()=>{},confirm:()=>true,document:{getElementById:id=>elems.get(id),createElement:()=>new E(),createTextNode:t=>t,querySelector:()=>new E(),querySelectorAll:()=>nav,addEventListener:()=>{}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},window:{addEventListener:()=>{}},navigator:{},setInterval:()=>{},setTimeout:()=>{}});
+vm.runInContext(scripts[0],context);
+vm.runInContext(scripts[1].replace("persist();show('timer');","globalThis.test={seed,valid,stats,balance,suggestions,pot,night,record};persist();show('timer');"),context);
+const t=context.test,d=t.seed(),n=d.nights[0];assert(t.valid(d));assert.equal(d.players.length,0);assert.equal(n.games.length,0);
+vm.runInContext("test.seed",context);
+const g={stake:500,counts:{A:1,B:2,C:1,D:1},winner:'A'};
+assert.equal(t.pot(g),2500);
+const plan=t.suggestions({A:2000,B:-1000,C:-500,D:-500});
+assert.equal(plan.length,3);
+assert.equal(plan.reduce((s,p)=>s+p.amount,0),2000);
+vm.runInContext("state.mode='running';state.deadline=Date.now()-50;state.round=0;config.pauseAtBlind=true;tick()",context);assert.equal(vm.runInContext('state.mode',context),'paused');assert.equal(vm.runInContext('state.round',context),1);assert.equal(vm.runInContext('state.remaining',context),1500000);elems.get('extraTime').onclick();assert.equal(vm.runInContext('state.remaining',context),1530000);
+vm.runInContext("config.pauseAtBlind=false;state.mode='running';state.deadline=Date.now()-50;tick()",context);assert.equal(vm.runInContext('state.mode',context),'running');assert.equal(vm.runInContext('state.round',context),2);
+assert.equal(JSON.parse(storage.get('pokerNightManagerV1')).nights[0].games.length,0);
+console.log('PASS: script syntax, empty initialization, pot calculations, settlement, clock +30 sec, blind pause and continuous mode, storage seed.');
